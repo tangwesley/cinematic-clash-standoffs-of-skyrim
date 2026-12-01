@@ -74,6 +74,9 @@ set(SOURCES
 	src/ClashInput.cpp
 	src/ClashMenu.h
 	src/ClashMenu.cpp
+	src/Json.h
+	src/Localization.h
+	src/Localization.cpp
 	src/ClashRumble.h
 	src/ClashRumble.cpp
 	src/ClashTDM.h
@@ -125,6 +128,7 @@ if(MSVC)
 			/Zc:preprocessor
 			/EHsc
 			/MP
+			/utf-8
 	)
 endif()
 

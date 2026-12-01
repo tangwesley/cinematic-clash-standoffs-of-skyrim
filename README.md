@@ -277,6 +277,18 @@ shows up in the menu within a second. The ones you are most likely to tune:
 The INI is re-read whenever the file changes on disk, so every value can be tuned while
 the game is running; the next clash uses the new values.
 
+## Language
+
+The in-game menu is localised. English is built into the DLL and is always the fallback;
+translation dictionaries live in `Data/SKSE/Plugins/CinematicClash/Languages/<code>.json`
+(UTF-8, the English sentence is the key and the translation is the value). The menu's
+**Language** page lists every file in that folder, and the choice is saved to
+`Data/SKSE/Plugins/CinematicClash/Language.txt`. Page text changes immediately; the
+framework's sidebar entries follow the language chosen at startup, because SKSE Menu
+Framework builds its menu tree once. `en.json` is the empty translation template, and
+`How To Translate.txt` in the same folder covers placeholders, encoding and the CJK
+font requirements of SKSE Menu Framework 2 and 3.
+
 ## Building
 
 Requires Visual Studio 2022 (MSVC 14.44), CMake, Ninja and vcpkg with `VCPKG_ROOT` set.

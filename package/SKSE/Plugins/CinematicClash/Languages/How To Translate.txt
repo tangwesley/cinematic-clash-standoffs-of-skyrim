@@ -1,0 +1,86 @@
+Cinematic Clash - How To Translate / 翻译指南
+==================================================
+
+Thank you for translating Cinematic Clash! 感谢你为 Cinematic Clash 制作翻译！
+
+1. Where the files are / 文件位置
+---------------------------------
+The game reads dictionaries from:
+   Data\SKSE\Plugins\CinematicClash\Languages\<code>.json
+
+A translation is a separate mod that installs the same relative path. Do not edit
+the main mod's own files.
+翻译以独立模组的形式分发：把同名的 .json 放进上面的目录即可，不需要改主模组文件。
+
+2. Making a new language / 新建语言
+-----------------------------------
+- en.json is the empty template: every key has "" as its value, so the game shows the
+  English key until you fill it in. Copy it to <code>.json and use a short lower-case
+  language code: zh.json, fr.json, de.json, ...
+- Change "$name" to the language's own name (shown in the in-game Language menu), for example:
+      "$name": "简体中文"
+- Translate the VALUE of every entry. Keep the KEY (the English sentence) exactly as it is.
+- An entry that is missing or left as "" falls back to English - the player never sees a bare key.
+- The new file appears in the menu's Language page within two seconds.
+
+- en.json 是空值模板：每个键的值都是 ""，在你填写前游戏会显示英文原句。
+  把它复制为 <code>.json，并使用简短的小写语言代码（如 zh.json、fr.json、de.json）。
+- 把 "$name" 改成该语言自己的名称（显示在游戏内“语言”页的下拉框中），例如 "简体中文"。
+- 只翻译每个条目的“值”，键（英文原句）必须保持完全一致。
+- 缺失或留空的条目会回退英文，不会把裸键显示给玩家。
+- 新文件会在两秒内出现在菜单的“语言”页中。
+
+3. Placeholders / 占位符
+------------------------
+Keep every placeholder exactly as it is: {} and anything inside the braces.
+You may move it inside the sentence, but never translate or delete it.
+Examples / 示例:
+   "[{}] in Data/SKSE/Plugins/CinematicClash.ini"  ->  "Data/SKSE/Plugins/CinematicClash.ini 中的 [{}]"
+
+4. Encoding / 编码
+------------------
+Save as UTF-8 without BOM. Chinese, Japanese and Korean text must be valid UTF-8.
+保存为 UTF-8（无 BOM）。
+
+5. Fonts / 字体（中文、日文、韩文必读）
+--------------------------------------
+The settings menu is drawn by SKSE Menu Framework. 设置菜单由 SKSE Menu Framework 绘制。
+
+- Framework 2 (Thiago099): in Data\SKSE\Plugins\SKSEMenuFramework.ini
+      [Fonts]
+      EnableChinese=true        ; already the default / 默认已开启
+  and put a Chinese font at Data\SKSE\Plugins\Fonts\CN.ttf (the file name must match the INI).
+  Framework 2 only loads the 2,500 most common Chinese glyphs; rare characters may show as "?".
+  中文需要 Data\SKSE\Plugins\Fonts\CN.ttf，并把 [Fonts] EnableChinese 设为 true。
+  Framework 2 只带 2500 个常用汉字，生僻字会显示为“?”。
+
+- Framework 3 (QTR-Modding): EnableChinese defaults to false. Set it to true in
+  SKSEMenuFramework.ini and put the font file named by PrimaryFont (for example MiSans.ttf)
+  into Data\SKSE\Plugins\Fonts. Without that file the framework falls back to its built-in
+  English font and Chinese shows as boxes.
+  Framework 3 的 EnableChinese 默认关闭，必须在 SKSEMenuFramework.ini 中设为 true，并把
+  PrimaryFont 指定的字体文件（如 MiSans.ttf）放进 Data\SKSE\Plugins\Fonts。
+  没有字体文件时中文会显示为方块。
+
+6. Switching languages / 切换语言
+---------------------------------
+The choice is saved to Data\SKSE\Plugins\CinematicClash\Language.txt (one language code).
+The page text changes immediately. The framework's sidebar entries follow the language that was
+active when the game started, because SKSE Menu Framework builds its menu tree once at startup.
+选择会保存到 Data\SKSE\Plugins\CinematicClash\Language.txt（一行语言代码）。
+页面文字立即切换；框架侧边栏条目使用游戏启动时的语言（框架只在启动时构建一次菜单树）。
+
+Under Mod Organizer 2 a write can be redirected into the Overwrite folder - check
+Overwrite\SKSE\Plugins\CinematicClash\Language.txt if the language does not persist after a restart.
+The Language page shows an amber warning when the read-back check fails.
+在 MO2 下如果重启后语言回退，写入可能被重定向到 Overwrite 文件夹，见
+Overwrite\SKSE\Plugins\CinematicClash\Language.txt；写入校验失败时“语言”页会显示琥珀色警告。
+
+7. Checklist / 交付前检查
+-------------------------
+[ ] File is valid JSON (a JSON validator, or the menu will show English on a parse error).
+[ ] Keys are unchanged; only values translated.
+[ ] All {} placeholders are present exactly once each.
+[ ] "$name" is set to the language's own name.
+[ ] UTF-8 without BOM.
+[ ] Test in game: switch language on the Language page, open every settings page and hover a few rows.

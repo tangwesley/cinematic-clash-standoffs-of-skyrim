@@ -2,6 +2,7 @@
 
 #include "BossRecognition.h"
 #include "ClashHUD.h"
+#include "Localization.h"
 #include "Settings.h"
 
 // The framework header is a thin GetProcAddress layer over the framework's
@@ -17,6 +18,7 @@
 namespace
 {
 	namespace UI = ImGuiMCP;
+	namespace L10n = CinematicClash::Localization;
 	using SD = SettingsData;
 	using CF = SettingsData::CameraFraming;
 
@@ -55,6 +57,14 @@ namespace
 		}
 	}
 
+	// ImGui identifies a widget by its label. The "##id" suffix keeps that identity
+	// stable while the visible text follows the current language; every settings
+	// row passes its INI key as the id.
+	std::string WidgetLabel(const char* a_text, const char* a_id)
+	{
+		return std::format("{}##{}", L10n::Tr(a_text), a_id);
+	}
+
 	bool Bounded(float a_min, float a_max)
 	{
 		return std::isfinite(a_min) && std::isfinite(a_max);
@@ -75,49 +85,58 @@ namespace
 	// Each widget returns true when the value should go to disk: toggles and
 	// combos on the change itself; sliders, drags and text boxes when the
 	// item is released or loses focus, so one drag is one write.
-	bool BoolWidget(const char* a_label, bool& a_value, const char* a_help)
+	bool BoolWidget(const char* a_label, const char* a_id, bool& a_value, const char* a_help)
 	{
-		const bool changed = UI::Checkbox(a_label, &a_value);
-		Help(a_help);
+		const auto label = WidgetLabel(a_label, a_id);
+		const bool changed = UI::Checkbox(label.c_str(), &a_value);
+		Help(L10n::Tr(a_help));
 		return changed;
 	}
 
-	bool FloatWidget(const char* a_label, float& a_value, float a_min, float a_max, float a_default, const char* a_help)
+	bool FloatWidget(const char* a_label, const char* a_id, float& a_value, float a_min, float a_max, float a_default, const char* a_help)
 	{
+		const auto label = WidgetLabel(a_label, a_id);
 		if (Bounded(a_min, a_max)) {
-			UI::SliderFloat(a_label, &a_value, a_min, a_max, "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
+			UI::SliderFloat(label.c_str(), &a_value, a_min, a_max, "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
 		} else {
-			UI::DragFloat(a_label, &a_value, DragSpeed(a_default), DragLimit(a_min), DragLimit(a_max), "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
+			UI::DragFloat(label.c_str(), &a_value, DragSpeed(a_default), DragLimit(a_min), DragLimit(a_max), "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
 		}
 		const bool done = UI::IsItemDeactivatedAfterEdit();
-		Help(a_help);
+		Help(L10n::Tr(a_help));
 		return done;
 	}
 
-	bool IntWidget(const char* a_label, int& a_value, int a_min, int a_max, std::span<const char* const> a_choices, const char* a_help)
+	bool IntWidget(const char* a_label, const char* a_id, int& a_value, int a_min, int a_max, std::span<const char* const> a_choices, const char* a_help)
 	{
-		bool done = false;
+		bool       done = false;
+		const auto label = WidgetLabel(a_label, a_id);
 		if (!a_choices.empty()) {
-			done = UI::Combo(a_label, &a_value, a_choices.data(), static_cast<int>(a_choices.size()));
+			std::vector<const char*> items;
+			items.reserve(a_choices.size());
+			for (const char* choice : a_choices) {
+				items.push_back(L10n::Tr(choice));
+			}
+			done = UI::Combo(label.c_str(), &a_value, items.data(), static_cast<int>(items.size()));
 		} else {
-			UI::SliderInt(a_label, &a_value, a_min, a_max, "%d", UI::ImGuiSliderFlags_AlwaysClamp);
+			UI::SliderInt(label.c_str(), &a_value, a_min, a_max, "%d", UI::ImGuiSliderFlags_AlwaysClamp);
 			done = UI::IsItemDeactivatedAfterEdit();
 		}
-		Help(a_help);
+		Help(L10n::Tr(a_help));
 		return done;
 	}
 
-	bool StringWidget(const char* a_label, std::string& a_value, const char* a_help)
+	bool StringWidget(const char* a_label, const char* a_id, std::string& a_value, const char* a_help)
 	{
+		const auto label = WidgetLabel(a_label, a_id);
 		char       buffer[1024];
 		const auto length = std::min(a_value.size(), sizeof(buffer) - 1);
 		std::memcpy(buffer, a_value.data(), length);
 		buffer[length] = '\0';
-		if (UI::InputText(a_label, buffer, sizeof(buffer))) {
+		if (UI::InputText(label.c_str(), buffer, sizeof(buffer))) {
 			a_value = buffer;
 		}
 		const bool done = UI::IsItemDeactivatedAfterEdit();
-		Help(a_help);
+		Help(L10n::Tr(a_help));
 		return done;
 	}
 
@@ -128,9 +147,9 @@ namespace
 		bool        commit = false;
 		for (const auto& entry : Settings::FramingEntries()) {
 			const bool done = std::visit(Overloaded{
-											 [&](bool CF::*a_member) { return BoolWidget(entry.label, a_framing.*a_member, entry.help); },
+											 [&](bool CF::*a_member) { return BoolWidget(entry.label, entry.key, a_framing.*a_member, entry.help); },
 											 [&](float CF::*a_member) {
-												 return FloatWidget(entry.label, a_framing.*a_member, entry.min, entry.max, defaults.*a_member, entry.help);
+												 return FloatWidget(entry.label, entry.key, a_framing.*a_member, entry.min, entry.max, defaults.*a_member, entry.help);
 											 } },
 				entry.member);
 			if (done) {
@@ -145,19 +164,19 @@ namespace
 		const auto& defaults = Settings::Defaults();
 		return std::visit(Overloaded{
 							  [&](std::monostate) {
-								  UI::SeparatorText(a_entry.label);
+								  UI::SeparatorText(L10n::Tr(a_entry.label));
 								  const bool done = DrawFraming(a_settings.cameraFraming);
 								  UI::Separator();
 								  return done;
 							  },
-							  [&](bool SD::*a_member) { return BoolWidget(a_entry.label, a_settings.*a_member, a_entry.help); },
+							  [&](bool SD::*a_member) { return BoolWidget(a_entry.label, a_entry.key, a_settings.*a_member, a_entry.help); },
 							  [&](float SD::*a_member) {
-								  return FloatWidget(a_entry.label, a_settings.*a_member, a_entry.min, a_entry.max, defaults.*a_member, a_entry.help);
+								  return FloatWidget(a_entry.label, a_entry.key, a_settings.*a_member, a_entry.min, a_entry.max, defaults.*a_member, a_entry.help);
 							  },
 							  [&](int SD::*a_member) {
-								  return IntWidget(a_entry.label, a_settings.*a_member, static_cast<int>(a_entry.min), static_cast<int>(a_entry.max), a_entry.choices, a_entry.help);
+								  return IntWidget(a_entry.label, a_entry.key, a_settings.*a_member, static_cast<int>(a_entry.min), static_cast<int>(a_entry.max), a_entry.choices, a_entry.help);
 							  },
-							  [&](std::string SD::*a_member) { return StringWidget(a_entry.label, a_settings.*a_member, a_entry.help); } },
+							  [&](std::string SD::*a_member) { return StringWidget(a_entry.label, a_entry.key, a_settings.*a_member, a_entry.help); } },
 			a_entry.member);
 	}
 
@@ -165,10 +184,10 @@ namespace
 	// in the random pool.
 	void DrawPresets(Settings& a_settings, Pending& a_pending)
 	{
-		UI::SeparatorText("Camera presets");
-		UI::TextWrapped("%s", "Each preset is a section of CinematicClash_CameraPresets.ini with its own copy of the framing keys above. "
-							  "Ticked presets are in the pool (the Preset pool list): every clash draws one of them at random. "
-							  "Open a preset to edit it; changes are written to the presets file.");
+		UI::SeparatorText(L10n::Tr("Camera presets"));
+		UI::TextWrapped("%s", L10n::Tr("Each preset is a section of CinematicClash_CameraPresets.ini with its own copy of the framing keys above. "
+									   "Ticked presets are in the pool (the Preset pool list): every clash draws one of them at random. "
+									   "Open a preset to edit it; changes are written to the presets file."));
 
 		for (std::size_t i = 0; i < a_settings.cameraPresetLibrary.size(); ++i) {
 			auto& preset = a_settings.cameraPresetLibrary[i];
@@ -178,16 +197,16 @@ namespace
 			if (UI::Checkbox("##pool", &inPool)) {
 				a_pending.poolChange = std::pair{ preset.name, inPool };
 			}
-			Help("Ticked: this preset is in the random pool.");
+			Help(L10n::Tr("Ticked: this preset is in the random pool."));
 			UI::SameLine();
 			if (UI::TreeNode("preset", "%s", preset.name.c_str())) {
 				if (DrawFraming(preset.framing)) {
 					a_pending.savePreset = preset;
 				}
-				if (UI::Button("Delete preset")) {
+				if (UI::Button(WidgetLabel("Delete preset", "delete_preset").c_str())) {
 					a_pending.removePreset = preset.name;
 				}
-				Help("Removes this section from the presets file and the name from the pool.");
+				Help(L10n::Tr("Removes this section from the presets file and the name from the pool."));
 				UI::TreePop();
 			}
 			UI::PopID();
@@ -195,13 +214,13 @@ namespace
 
 		static char newName[64]{};
 		UI::SetNextItemWidth(UI::GetFontSize() * 12.0f);
-		UI::InputTextWithHint("##newpreset", "New preset name", newName, sizeof(newName));
+		UI::InputTextWithHint("##newpreset", L10n::Tr("New preset name"), newName, sizeof(newName));
 		UI::SameLine();
-		if (UI::Button("Add preset") && newName[0] != '\0') {
+		if (UI::Button(WidgetLabel("Add preset", "add_preset").c_str()) && newName[0] != '\0') {
 			a_pending.addPreset = newName;
 			newName[0] = '\0';
 		}
-		Help("Adds a preset that starts as a copy of the framing keys above and puts it in the pool.");
+		Help(L10n::Tr("Adds a preset that starts as a copy of the framing keys above and puts it in the pool."));
 	}
 
 	// Once a second while a page is open: pick up edits made to either file
@@ -264,8 +283,8 @@ namespace
 		Pending pending;
 		UI::PushID(section);
 
-		UI::TextDisabled("[%s] in Data/SKSE/Plugins/CinematicClash.ini", section);
-		UI::TextWrapped("%s", "Changes are written to the file as you make them, and edits saved to the file while the game runs show up here. Hover a setting for its description.");
+		UI::TextDisabled("%s", L10n::Fmt(L10n::Tr("[{}] in Data/SKSE/Plugins/CinematicClash.ini"), section).c_str());
+		UI::TextWrapped("%s", L10n::Tr("Changes are written to the file as you make them, and edits saved to the file while the game runs show up here. Hover a setting for its description."));
 		UI::Separator();
 
 		for (const auto& entry : Settings::Entries()) {
@@ -278,18 +297,51 @@ namespace
 		}
 
 		UI::Separator();
-		if (UI::Button("Reset this section to defaults")) {
+		if (UI::Button(WidgetLabel("Reset this section to defaults", "reset_section").c_str())) {
 			pending.resetSection = true;
 		}
-		Help("Puts every key on this page back to the plugin's built-in default and writes the file. Camera presets are left alone.");
+		Help(L10n::Tr("Puts every key on this page back to the plugin's built-in default and writes the file. Camera presets are left alone."));
 		UI::SameLine();
-		if (UI::Button("Reload from disk")) {
+		if (UI::Button(WidgetLabel("Reload from disk", "reload_disk").c_str())) {
 			pending.reloadFromDisk = true;
 		}
-		Help("Re-reads both INI files and the boss recognition lists now.");
+		Help(L10n::Tr("Re-reads both INI files and the boss recognition lists now."));
 
 		UI::PopID();
 		Apply(settings, section, pending);
+	}
+
+	void __stdcall RenderLanguagePage()
+	{
+		const auto        languages = L10n::Languages();
+		const std::string current = L10n::LanguageCode();
+		std::vector<const char*> names;
+		names.reserve(languages.size());
+		int index = 0;
+		for (std::size_t i = 0; i < languages.size(); ++i) {
+			names.push_back(languages[i].name.c_str());
+			if (languages[i].code == current) {
+				index = static_cast<int>(i);
+			}
+		}
+
+		UI::PushID("Language");
+		UI::SeparatorText(L10n::Tr("Interface language"));
+		UI::SetNextItemWidth(UI::GetFontSize() * 14.0f);
+		if (UI::Combo("##language", &index, names.data(), static_cast<int>(names.size())) && index >= 0 &&
+			index < static_cast<int>(languages.size()) && languages[static_cast<std::size_t>(index)].code != current) {
+			if (L10n::SetLanguage(languages[static_cast<std::size_t>(index)].code)) {
+				L10n::SaveLanguage();
+			}
+		}
+		if (const char* error = L10n::LastError(); error && *error) {
+			UI::TextColored(UI::ImVec4{ 1.0f, 0.75f, 0.2f, 1.0f }, "%s", error);
+		}
+		UI::TextWrapped("%s", L10n::Tr("The menu text changes at once. The framework's sidebar entries follow the language chosen when the game starts."));
+		UI::Separator();
+		UI::TextWrapped("%s", L10n::Tr("Dictionaries: Data/SKSE/Plugins/CinematicClash/Languages/<code>.json. Missing entries fall back to English."));
+		UI::TextWrapped("%s", L10n::Tr("Chinese needs the SKSE Menu Framework's Chinese font (see How To Translate.txt in the Languages folder)."));
+		UI::PopID();
 	}
 
 	// The framework takes a plain function pointer per page and passes no
@@ -318,8 +370,9 @@ void ClashMenu::Register()
 
 	SKSEMenuFramework::SetSection("Cinematic Clash");
 	for (std::size_t i = 0; i < Settings::kSections.size(); ++i) {
-		SKSEMenuFramework::AddSectionItem(Settings::kSections[i], kRenderers[i]);
+		SKSEMenuFramework::AddSectionItem(L10n::Tr(Settings::kSections[i]), kRenderers[i]);
 	}
+	SKSEMenuFramework::AddSectionItem(L10n::Tr("Language"), &RenderLanguagePage);
 	logger::info("SKSE Menu Framework {} (API {}) found; settings menu registered with {} pages",
-		SKSEMenuFramework::GetMenuFrameworkVersion(), SKSEMenuFramework::GetMenuFrameworkAPIVersion(), Settings::kSections.size());
+		SKSEMenuFramework::GetMenuFrameworkVersion(), SKSEMenuFramework::GetMenuFrameworkAPIVersion(), Settings::kSections.size() + 1);
 }

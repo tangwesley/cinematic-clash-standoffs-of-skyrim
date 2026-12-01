@@ -7,6 +7,7 @@
 #include "ClashMenu.h"
 #include "ClashRumble.h"
 #include "ClashTDM.h"
+#include "Localization.h"
 #include "OARConditions.h"
 #include "Settings.h"
 
@@ -146,6 +147,10 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 
 	// Also sets the log level from bDebugLog.
 	Settings::GetSingleton()->Load();
+
+	// Must run before ClashMenu::Register at kPostLoad: the framework builds its
+	// sidebar tree once, with the names already translated.
+	CinematicClash::Localization::Initialize();
 
 	SKSE::AllocTrampoline(64);
 
